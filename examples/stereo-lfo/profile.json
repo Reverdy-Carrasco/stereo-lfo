@@ -1,0 +1,105 @@
+{
+ "schema": 2,
+ "id": "op1f-1.7.3-stereo-lfo",
+ "device": "OP-1 Field",
+ "firmware_version": "1.7.3+0",
+ "cpu": "bf703",
+ "about": [
+  "The six words where the pack `stereo lfo` changes OS 1.7.3+0 of the OP-1 Field, all in tables of functions. No byte of the firmware is in this file.",
+  "tools/table_build.py writes stereo_lfo_table.s from it."
+ ],
+ "stock_sha256": "d134eb1ac7ad88e8370d988329cd5d7419f016005b1d269034f9cf7166fad0ec",
+ "stock_bytes": 2079016,
+ "module_base": "0x8d2e4234",
+ "reserved_bytes": 2097152,
+ "patches": [
+  {
+   "address": "0x840ade00",
+   "length": 4,
+   "sum": "0x6f2d8fbb",
+   "group": "stereo lfo",
+   "name": "In the method table of the tremolo LFO's object: the word of its apply."
+  },
+  {
+   "address": "0x840ae38c",
+   "length": 4,
+   "sum": "0x318f26d0",
+   "group": "stereo lfo",
+   "name": "In the method table of the value LFO's object for a synth voice: the word of its apply."
+  },
+  {
+   "address": "0x840ae3a8",
+   "length": 4,
+   "sum": "0x318f26d0",
+   "group": "stereo lfo",
+   "name": "The same word for a drum voice."
+  },
+  {
+   "address": "0x840ae3c4",
+   "length": 4,
+   "sum": "0x318f26d0",
+   "group": "stereo lfo",
+   "name": "The same word for the object that moves the effect."
+  },
+  {
+   "address": "0x840ae394",
+   "length": 4,
+   "sum": "0x9deabfb6",
+   "group": "stereo lfo",
+   "name": "In the method table of the value LFO's object for a synth voice: the word of the function that answers a note's level."
+  },
+  {
+   "address": "0x840ae3b0",
+   "length": 4,
+   "sum": "0x9deabfb6",
+   "group": "stereo lfo",
+   "name": "The same word for a drum voice."
+  }
+ ],
+ "image": [],
+ "tables": [
+  {
+   "file": "examples/stereo-lfo/stereo_lfo_table.s",
+   "part": "stereo lfo",
+   "symbol": "op1f_boot_table",
+   "entries": [
+    {
+     "address": "0x840ade00",
+     "form": "word",
+     "target": "stereo_tremolo",
+     "does": "Ours: when the LFO's words hold our mark, the firmware's apply (0x8d509db4) is run on the middle of the stereo and moves the voice's pan; else it runs as it was."
+    },
+    {
+     "address": "0x840ae38c",
+     "form": "word",
+     "target": "stereo_value",
+     "does": "Ours: when the LFO's words hold our mark, the firmware's oscillator moves the voice's volume, pitch or pan; else the firmware's apply (0x8d50d4c8) runs as it was."
+    },
+    {
+     "address": "0x840ae3a8",
+     "form": "word",
+     "target": "stereo_value",
+     "does": "The same."
+    },
+    {
+     "address": "0x840ae3c4",
+     "form": "word",
+     "target": "stereo_value",
+     "does": "The same: with our mark the shared wave goes on and the effect is left alone."
+    },
+    {
+     "address": "0x840ae394",
+     "form": "word",
+     "target": "stereo_level",
+     "does": "Ours: the firmware's answer, moved by VALUE for a drum voice whose volume it turns."
+    },
+    {
+     "address": "0x840ae3b0",
+     "form": "word",
+     "target": "stereo_level",
+     "does": "The same."
+    }
+   ]
+  }
+ ]
+}
