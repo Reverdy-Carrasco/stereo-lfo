@@ -12,12 +12,15 @@
 // balanced as a whole, as the last key struck says. AMP: the input is balanced before the amp.
 //
 // The functions are reached by their words in the LFOs' tables of functions; no code of the firmware is changed. What is
-// saved is in words of the LFO's own eight that TREMOLO and VALUE do not use, so it goes with the sound, its copies and its
-// presets. Without the pack, TREMOLO is on the volume again and VALUE on FX FREE.
+// saved is in the LFO's own eight words, so it goes with the sound, its copies and its presets: TREMOLO's in a word it does
+// not use, VALUE's in the DEST word itself, just under its end. Without the pack, TREMOLO is on the volume again and VALUE on
+// FX FREE.
 //
-// The pages are the unit's, their pictures made on the unit from its own with parts of its own.
+// The pages are the unit's, their pictures made on the unit from its own with parts of its own. When another pack's picture
+// is VALUE's page (fx train's is), the new destination is painted over it instead, in strokes of our own.
 
 #include "build_r6e_card.h"
+#include "stereo_lfo_art.h"
 
 typedef unsigned int u32;
 typedef unsigned char u8;
@@ -44,12 +47,30 @@ static const int ONE = 0x7fffffff, MIDDLE = 0x40000000, LEAST = 0x00010000;
 
 // ---------------------------------------------------------------- what is kept, in the LFO's own words
 
-// TREMOLO's sixth word: MARK_PAN, the lower amount is the pan. VALUE's seventh: MARK_MIX and the detents past FX FREE.
-enum { TREMOLO_WORD = 5, VALUE_WORD = 6, MARK_PAN = 0x5350, MARK_MIX = 0x5300, MIX_FREE = 7, MIX_MOST = 12, DEST_LAST = 11264 };
+// TREMOLO's sixth word: MARK_PAN, the lower amount is the pan. VALUE's DEST: its last value less the detents past it, 1 to
+// 12. The firmware reads the destination and FREE in the word's top five bits, the same for all of these. A word is saved by
+// its upper half only, and a sound with a DEST over the last value has its LFO refused when it loads. Version 1 kept the
+// detents in VALUE's seventh word, where the eg pack has its sustain and release (never over 0x3fff): a mark found there is
+// still read, and moved.
+enum { TREMOLO_WORD = 5, DEST_WORD = 2, WORD_OF_ONE = 6, MARK_PAN = 0x5350, MARK_OF_ONE = 0x5300, MIX_FREE = 7, MIX_MOST = 12, DEST_LAST = 11264 };
 static inline u32 pan_on(const volatile u32* words) { return (words[TREMOLO_WORD] >> 16) == (u32)MARK_PAN; }
-static inline u32 mix_at(const volatile u32* words) {
-    u32 at = (words[VALUE_WORD] >> 16) - (u32)MARK_MIX;
+static inline u32 mix_of_one(const volatile u32* words) {
+    u32 at = (words[WORD_OF_ONE] >> 16) - (u32)MARK_OF_ONE;
     return at <= (u32)MIX_MOST ? at : 0u;
+}
+// A turn past the end: the firmware turns its own knob too, which lights the box, and stops at its last value. For a few
+// frames what the turn asked for is held here, and put back into the word on the display thread.
+enum { HOLD_FRAMES = 4 };
+static volatile u8 hold_to[PLACES], hold_left[PLACES];
+static inline u32 place_of(const volatile u32* words) {                       // PLACES for words that are no sound's own
+    u32 synth = (u32)words - BLOCK_OF(0u), drum = (u32)words - BLOCK_OF((u32)DRUM);
+    return synth < 256u ? synth >> 5 : drum < 256u ? (u32)DRUM + (drum >> 5) : (u32)PLACES;
+}
+static inline u32 mix_at(const volatile u32* words) {
+    u32 place = place_of(words);
+    if (place < (u32)PLACES && hold_left[place]) return hold_to[place];
+    u32 at = (u32)DEST_LAST - (words[DEST_WORD] >> 16);
+    return at - 1u < (u32)MIX_MOST ? at : mix_of_one(words);
 }
 
 // ---------------------------------------------------------------- sums, as the firmware's
@@ -227,15 +248,15 @@ extern "C" int stereo_input(const Op1fInput* e) {
     if (e->screen == (u32)PAGE_VALUE && kind == (u32)KIND_VALUE && e->what == (u32)OP1F_TURN && e->key == (u32)GREY) {
         if (e->shift) return 1;
         int at = (int)mix_at(words), to = at, by = e->turn >= 0 ? (e->turn + 1023) >> 10 : -((1023 - e->turn) >> 10);   // detents
-        if (by > 0 && (at || (value_ready && (words[2] >> 16) >= (u32)DEST_LAST))) to = at + by;
+        if (by > 0 && (at || (value_ready && (words[DEST_WORD] >> 16) == (u32)DEST_LAST))) to = at + by;
         else if (by < 0 && at) to = at + by;
         to = to < 0 ? 0 : to > MIX_MOST ? MIX_MOST : to;
-        if (to != at) {
-            words[VALUE_WORD] = to ? (u32)(MARK_MIX + to) << 16 : 0u;
-            dirty |= 1u << place;
+        if (at || to) {
+            hold_to[place] = (u8)to;
+            hold_left[place] = (u8)HOLD_FRAMES;
         }
     }
-    return 0;                                                                 // the firmware turns too: it stands at its end
+    return 0;
 }
 
 // ---------------------------------------------------------------- the pages, on the display thread
@@ -255,6 +276,7 @@ static struct {
 static struct {
     u32 asked, up, name;
     void *dest, *mix, *mix_free, *param, *label;
+    u32 painted;                                                              // another pack's picture: ours is painted over it
 } value;
 
 static void* screen_of(u32 page) {                                            // 0 until its picture is read
@@ -318,21 +340,40 @@ static void value_page_found() {
     u32 all = parts(screen, NAME, PART, 5);
     if (value.mix) op1f_show(value.mix, 0);
     if (value.mix_free) op1f_show(value.mix_free, 0);
-    if (!all) { value.dest = 0; return; }                                     // another pack's picture: DEST ends at FX FREE
+    if (!all) { value.dest = 0; value.painted = 1; return; }
     value.label = LABEL_OF(screen, node, OP1F_CENTRE);
     LABEL_TEXT(value.label, "", 0);
     value.name = 9;
     value_ready = 1;
 }
 
+// Over another pack's picture. The DEST box's colour is read from the frame, since it lights when it is turned: four places
+// of the box that no icon reaches say the same grey, and the ground beside it is black. When they do not (a notice lies
+// over the page, or that picture is not laid out as the unit's) nothing is painted, and DEST ends at FX FREE.
+enum { BOX_LEFT = 256, BOX_TOP = 78, BOX_WIDE = 51, BOX_TALL = 51, ICON_X = 261, ICON_Y = 89, FREE_UP = 9, NAME_X = 349, NAME_Y = 51 };
+static void value_painted(void* canvas, u32 place) {
+    static const short AT[5][2] = { { BOX_LEFT, BOX_TOP }, { BOX_LEFT + BOX_WIDE - 1, BOX_TOP }, { BOX_LEFT, BOX_TOP + BOX_TALL - 1 },
+                                    { BOX_LEFT + BOX_WIDE - 1, BOX_TOP + BOX_TALL - 1 }, { 240, 80 } };
+    unsigned short see[5] = { 0, 1, 2, 3, 4 };
+    for (u32 i = 0; i < 5u; ++i) op1f_paint_copy(canvas, AT[i][0], AT[i][1], 1, 1, &see[i], 1);
+    u32 green = (see[0] >> 5) & 63u;
+    u32 clear = see[0] == see[1] && see[0] == see[2] && see[0] == see[3] && see[4] == 0 && green >= 13u && green <= 28u;
+    value_ready = clear;
+    u32 mix = KIND_OF(place) == (u32)KIND_VALUE ? mix_at((volatile u32*)BLOCK_OF(place)) : 0u;
+    if (!clear || mix == 0) return;
+    u32 free = mix >= (u32)MIX_FREE, name = (((volatile u32*)BLOCK_OF(place))[3] >> 28) & 3u;
+    op1f_paint_box(canvas, BOX_LEFT, BOX_TOP, BOX_WIDE, free ? 31 : BOX_TALL, see[0]);   // the FREE below stays
+    op1f_paint_mask(canvas, ICON_X, ICON_Y - (free ? FREE_UP : 0), ICON_WIDE, ICON_TALL, ICON_COVER[0], ICON_WIDE, OP1F_COLOUR(205, 208, 194));
+    op1f_paint_box(canvas, 246, 134, 72, 14, 0);                              // fx train's wagon under the box: no effect is moved
+    op1f_paint_box(canvas, 326, NAME_Y, 106, 13, 0);
+    if (name < 3u) op1f_paint_mask(canvas, NAME_X, NAME_Y, NAME_WIDE, NAME_TALL, NAME_COVER[name], NAME_WIDE, OP1F_COLOUR(229, 40, 23));
+    else op1f_paint_box(canvas, 376, 56, 6, 2, OP1F_COLOUR(229, 40, 23));
+}
+
 static void value_page(u32 place) {
     if (value.dest == 0) return;
     volatile u32* words = (volatile u32*)BLOCK_OF(place);
     u32 mix = KIND_OF(place) == (u32)KIND_VALUE ? mix_at(words) : 0u;
-    if (mix && (words[2] >> 16) != (u32)DEST_LAST) {                          // the firmware's own DEST waits at its end
-        words[2] = (u32)DEST_LAST << 16;
-        dirty |= 1u << place;
-    }
     u32 up = mix == 0 ? 0u : mix < (u32)MIX_FREE ? 1u : 2u;
     if (value.up != up) {
         value.up = up;
@@ -349,12 +390,40 @@ static void value_page(u32 place) {
     }
 }
 
+// A sound of version 1's: its mark goes from the seventh word to DEST, once.
+static void bring_over() {
+    for (u32 p = 0; p < PLACES; ++p) {
+        volatile u32* words = (volatile u32*)BLOCK_OF(p);
+        u32 mix = KIND_OF(p) == (u32)KIND_VALUE ? mix_of_one(words) : 0u;
+        if (mix == 0) continue;
+        words[DEST_WORD] = ((u32)DEST_LAST - mix) << 16;
+        words[WORD_OF_ONE] = 0;
+        u32 mask = op1f_mask();
+        dirty |= 1u << p;
+        op1f_unmask(mask);
+    }
+}
+
 extern "C" void stereo_frame(const Op1fFrame* now) OP1F_NAMED("stereo_frame");
 extern "C" void stereo_frame(const Op1fFrame* now) {
     value_page_found();
+    bring_over();
+    for (u32 p = 0; p < PLACES; ++p) {
+        if (hold_left[p] == 0) continue;
+        u32 word = ((u32)DEST_LAST - hold_to[p]) << 16;
+        volatile u32* words = (volatile u32*)BLOCK_OF(p);
+        u32 mask = op1f_mask();
+        if (KIND_OF(p) == (u32)KIND_VALUE && words[DEST_WORD] != word) {
+            words[DEST_WORD] = word;
+            dirty |= 1u << p;
+        }
+        --hold_left[p];
+        op1f_unmask(mask);
+    }
     u32 host = now->mode == (u32)MODE_DRUM, place = host ? DRUM + SHOWN(1) : SHOWN(0);
     if (now->screen == (u32)PAGE_TREMOLO) tremolo_page(host, place);
     if (now->screen == (u32)PAGE_VALUE) value_page(place);
+    if (now->screen == (u32)PAGE_VALUE && value.painted && now->page == 0 && now->canvas) value_painted(now->canvas, place);
     u32 todo = dirty;
     if (todo == 0) return;
     for (u32 p = 0; p < PLACES; ++p) {

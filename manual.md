@@ -39,5 +39,5 @@ Keep turning `grey` to reach the same destination with FREE. All the notes then 
 - Some effects turn the sound back to mono. If you hear no movement, switch the effect off with `T3`.
 - On short drum hits, use a fast speed, or VALUE with FREE.
 - DBOX moves as a whole, not hit by hit.
-- With fx train, VALUE stops at FX FREE. TREMOLO works.
+- With eg, an envelope can move VOLUME, PITCH or PAN: choose the destination and the envelope in any order.
 - The settings are saved with the sound. Without the pack, TREMOLO goes back to the volume and VALUE to FX FREE.

@@ -1,7 +1,7 @@
 {
   "about": "Two things more in the unit's own LFOs. TREMOLO: a click of the red knob hands the lower amount to the pan instead of the volume. VALUE: DEST goes on to the note and loudspeaker that ELEMENT has, volume, pitch and pan, and to the same FREE. The firmware's own waves, a voice at a time, on its own pages. Kept in the sound; without the pack TREMOLO is on the volume and VALUE on FX FREE. OS 1.7.3 only.",
   "name": "stereo lfo",
-  "version": 1,
+  "version": 3,
   "interface": 1,
   "build": "build_stereo_lfo",
   "sources": [

@@ -1,3 +1,21 @@
-{"changes": [
-  {"version": 1, "date": "2026-12-29", "items": ["TREMOLO: click the red knob to move the pan instead of the volume.", "VALUE: a new destination, with volume, pitch and pan, and its FREE form."]}
-]}
+{
+  "changes": [
+    {
+      "version": 3,
+      "date": "2026-12-30",
+      "items": [
+        "VALUE's new destination now shows and works with fx train.",
+        "Works with eg: an envelope's sustain and release and the new destination no longer overwrite each other.",
+        "Sounds saved with version 1 keep their setting."
+      ]
+    },
+    {
+      "version": 1,
+      "date": "2026-12-29",
+      "items": [
+        "TREMOLO: click the red knob to move the pan instead of the volume.",
+        "VALUE: a new destination, with volume, pitch and pan, and its FREE form."
+      ]
+    }
+  ]
+}

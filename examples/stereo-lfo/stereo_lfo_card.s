@@ -21,7 +21,7 @@ op1f_card_stereo_lfo_level:
 .global op1f_card_stereo_lfo
 .type op1f_card_stereo_lfo, STT_OBJECT
 op1f_card_stereo_lfo:
-    .long 0x44524143, 64, 6, 1
+    .long 0x44524143, 64, 6, 3
     .ascii "stereo lfo"
     .fill 6, 1, 0
     .long stereo_frame

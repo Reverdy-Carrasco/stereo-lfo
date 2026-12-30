@@ -9,7 +9,7 @@
 .global op1f_art_stereo_lfo
 .type op1f_art_stereo_lfo, STT_OBJECT
 op1f_art_stereo_lfo:
-    .long 0x31545241, 2, 971, 1
+    .long 0x31545241, 2, 971, 3
     .ascii "stereo lfo"
     .fill 6, 1, 0
 .global op1f_art_stereo_lfo_path

@@ -28,7 +28,7 @@ On the stock unit, ELEMENT, RANDOM, MIDI and VELOCITY can already move the pan. 
 - **Some effects turn the sound back to mono.** If you hear no movement, switch the effect off with T3.
 - **The LFO starts again with each note.** On short drum hits, use a fast speed, or VALUE with FREE.
 - **DBOX moves as a whole**, not hit by hit, and after its effect.
-- **With fx train, VALUE's DEST stops at FX FREE**, because fx train has its own picture of that page. TREMOLO works as described.
+- **Another pack's picture of VALUE's page**, as fx train's: the new destination is painted over it. If that picture is laid out differently, DEST stops at FX FREE.
 
 ## Install
 
@@ -41,7 +41,9 @@ If the unit does not start, hold `Help` at boot to disable all packs, then delet
 
 ## State
 
-**Version 1, 29 December 2026. Validated on an OP-1 Field**, after tests in the [op1emu](https://github.com/atticusmas/op1emu) emulator:
+**Version 3, 30 December 2026. Validated on an OP-1 Field** with eg and fx train. It keeps VALUE's new destination apart from eg's settings and shows it over fx train's page. Sounds saved with version 1 are brought over. In op1emu, both orders with eg hold after a restart. Version 2 was not published.
+
+Version 1, 29 December 2026, was validated on an OP-1 Field too, after tests in the [op1emu](https://github.com/atticusmas/op1emu) emulator:
 
 - TREMOLO and VALUE on a synth, a sampled drum kit and DBOX; TREMOLO on AMP with a line input.
 - TREMOLO left on the volume plays the same as stock, sample for sample.
@@ -64,7 +66,7 @@ The pack changes six words, all in the LFOs' tables of functions, and no code of
 - **TREMOLO.** The firmware's function multiplies a voice's volume, 128 words, by its wave. The pack hands it 128 words that say "the middle" instead. What comes back is the voice's place between left and right.
 - **VALUE.** The firmware's own oscillator (`0x8d50d3fa`) moves the voice's volume, pitch or pan.
 - **The pan.** The firmware already keeps 128 words of pan for each synth voice (`0x11903e04`) and reads them in its mix. The drum sampler takes the pan with the key's settings. DBOX has no pan of its own, so a sound stage balances the whole drum. On AMP, the input is balanced before the amp.
-- **What is saved.** Two of the LFO's eight words that these LFOs do not use: the sixth of TREMOLO, the seventh of VALUE.
+- **What is saved.** TREMOLO's choice is in the sixth of the LFO's eight words, which it does not use. VALUE's is in the DEST word, in twelve values just under its end that the firmware reads as FX FREE. Version 1 used VALUE's seventh word, where eg keeps its sustain and release; its sounds are brought over when they load.
 - **The pages.** They are made on the unit from its own `duallfo.svg`, `singlelfo.svg` and `reroutelfo.svg`. The pack carries the instructions only.
 
 **The pack calls the firmware from the audio thread, which open-field's guide advises against.** The functions are the two LFOs' own, which the firmware runs on that thread itself, and the one that turns cents into pitch (`0x8d504574`), which it also calls there.
